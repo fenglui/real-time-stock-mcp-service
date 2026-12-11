@@ -6,7 +6,7 @@
 
 > **代码仓库：** https://github.com/fenglui/real-time-stock-mcp-service.git
 
-- 免费免登录获取数据
+- 免费获取数据（雪球接口需要登录 Cookie，可用 `scripts/refresh_cookies.py` 自动刷新）
 
 ## 功能特性
 
@@ -19,21 +19,15 @@
 - 📈 市场行情跟踪（板块行情、同行对比、资金流向等）
 - 🤖 智能点评和评分  
 
-共34个MCP工具
+共36个MCP工具
 
 ## 使用方法
 
-您可以通过以下3种方式使用本服务：
+您可以通过以下2种方式使用本服务：
 
-### 1. 魔搭社区免费云资源一键部署
+### 1. 本地stdio模式(安装软件包运行)
 
-您可以在魔搭社区MCP实验场中在线体验该服务，也支持客户端远程连接（streamable HTTP或SSE协议）
-
-https://modelscope.cn/mcp/servers/DannyWong/real-time-stock-mcp
-
-### 2. 本地stdio模式(安装软件包运行)
-
-添加以下配置：
+直接从本仓库安装（不要用 `uvx real-time-stock-mcp-service`，那会拉到 PyPI 上的旧版本，没有北交所支持和 `.env` 读取）：
 
 ```json
 {
@@ -41,6 +35,8 @@ https://modelscope.cn/mcp/servers/DannyWong/real-time-stock-mcp
     "stock-mcp": {
       "command": "uvx",
       "args": [
+        "--from",
+        "git+https://github.com/fenglui/real-time-stock-mcp-service",
         "real-time-stock-mcp-service"
       ],
       "env": {}
@@ -53,7 +49,7 @@ https://modelscope.cn/mcp/servers/DannyWong/real-time-stock-mcp
 >
 > 用 uvx 安装（包不在本机仓库目录）时，`.env` 路径不在预期位置，请加一条 `"STOCK_MCP_ENV_FILE": "D:\\path\\to\\.env"` 指过来。
 
-### 3. 本地stdio模式(源代码运行)
+### 2. 本地stdio模式(源代码运行)
 
 ```json
 {
@@ -124,7 +120,7 @@ Cookie 只需放在**源码目录的 `.env`**（真实环境变量优先，`.env
 
 ## 工具模块
 
-项目包含34个MCP工具模块，每个模块提供特定领域的功能：
+项目包含36个MCP工具，按领域分模块：
 
 - `search.py` - 股票搜索和交易日信息
 - `real_time_data.py` - 实时股票行情数据
