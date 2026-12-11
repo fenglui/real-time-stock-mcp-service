@@ -5,6 +5,7 @@
 import logging
 import os
 from datetime import datetime
+from pathlib import Path
 
 from fastmcp import FastMCP
 
@@ -20,6 +21,19 @@ from stock_mcp.mcp_tools.valuation import register_valuation_tools
 from stock_mcp.mcp_tools.financial_analysis import register_financial_analysis_tools
 from stock_mcp.mcp_tools.market import register_market_tools
 from stock_mcp.mcp_tools.smart_review import register_smart_review_tools
+
+
+def load_dotenv() -> None:
+    """读取源码目录 .env（scripts/refresh_cookies.py 会更新它）；真实环境变量优先。"""
+    env_file = Path(__file__).resolve().parents[2] / ".env"
+    if not env_file.is_file():
+        return
+    for line in env_file.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        os.environ.setdefault(key.strip(), value.strip().strip("\"'"))
 
 
 def build_app(active_data_source: FinancialDataInterface) -> FastMCP:
@@ -70,6 +84,7 @@ def main() -> None:
     6) finally 清理资源
     """
     # ✅ 托管环境常用环境变量控制日志级别，方便排障
+    load_dotenv()
     log_level = os.getenv("LOG_LEVEL", "INFO").upper()
     setup_logging(level=getattr(logging, log_level, logging.INFO))
     logger = logging.getLogger(__name__)

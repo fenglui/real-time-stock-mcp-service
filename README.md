@@ -4,7 +4,7 @@
 
 这是一个实时股票数据服务的MCP服务器。它通过东方财富网和雪球网获取金融数据，并将这些数据以工具的形式暴露给支持MCP的Agent。
 
-> **代码仓库：** https://github.com/DannyWongIsAvailable/real-time-stock-mcp-service.git
+> **代码仓库：** https://github.com/fenglui/real-time-stock-mcp-service.git
 
 - 免费免登录获取数据
 
@@ -74,7 +74,7 @@ https://modelscope.cn/mcp/servers/DannyWong/real-time-stock-mcp
 
 ### Cookie 环境变量
 
-部分接口（如东方财富 datacenter、雪球实时行情/K 线）需要浏览器 Cookie 才能正常访问。请在 MCP 配置的 `env` 字段中设置：
+部分接口（如东方财富 datacenter、雪球实时行情/K 线）需要浏览器 Cookie 才能正常访问。Cookie 可以放在**源码目录的 `.env`**（推荐，支持自动刷新），也可以用 MCP 配置的 `env` 字段传入（真实环境变量优先于 `.env`）：
 
 | 环境变量 | 说明 |
 |----------|------|
@@ -82,15 +82,25 @@ https://modelscope.cn/mcp/servers/DannyWong/real-time-stock-mcp
 | `XUEQIU_COOKIE` | 雪球 Cookie，用于实时行情、K 线等接口 |
 | `LOG_LEVEL` | 可选，日志级别，默认 `INFO` |
 
-**获取 Cookie：**
+#### 自动刷新 Cookie（Windows + GeminiBrowser）
+
+如果本机有已登录 eastmoney / xueqiu 的 Chromium 内核浏览器（本项目按 GeminiBrowser 验证），可以让脚本每天自动把最新 Cookie 写进 `.env`，不用再手动复制：
+
+1. **首次**：不用手动配置。`scripts/refresh_cookies.py` 发现 9222 端口没在监听时，会自己带 `--remote-debugging-port=9222` 重启 GeminiBrowser（关掉当前窗口，用 `--restore-last-session` 恢复标签页），所以浏览器怎么启动的都行。
+2. **抓取**：`python scripts/refresh_cookies.py`（加 `--dry-run` 只校验不写文件）。
+3. **每日自动**：`scripts/refresh_cookies.bat` 由计划任务 `RefreshStockMcpCookies` 每天 09:10 调用，日志见 `logs/refresh_cookies.log`。
+
+脚本会打开一个新标签分别访问两个站点、读取 Cookie、用它们真实请求一次接口校验，校验通过才覆盖 `.env`；浏览器没开或校验失败时保持原 Cookie 不动。
+
+> MCP 服务只在启动时读取环境变量，Cookie 刷新后重启 MCP 服务即可生效。
+
+**手动获取（其它浏览器）：**
 
 1. 浏览器登录 [eastmoney.com](https://www.eastmoney.com) 或 [xueqiu.com](https://xueqiu.com)
 2. 打开开发者工具（F12）→ Network → 任意请求 → Request Headers
-3. 复制 `Cookie` 字段的完整内容，填入 MCP 配置对应环境变量
+3. 复制 `Cookie` 字段的完整内容，填入 `.env` 或 MCP 配置对应环境变量
 
-Cookie 会过期，若出现 403 或数据异常，重新复制并更新配置后重启 MCP 服务即可。
-
-> **安全提示：** 请勿将 Cookie 写入源码或提交到 Git，仅保存在本机 MCP 配置中。
+> **安全提示：** `.env` 已加入 `.gitignore`，请勿把 Cookie 提交到 Git。
 
 
 #### 视频教程参考：

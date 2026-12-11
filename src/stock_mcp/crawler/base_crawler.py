@@ -113,6 +113,11 @@ class EastMoneyBaseSpider(BaseCrawler):
         if headers:
             request_headers.update(headers)
 
+        # push2/push2his 是公开行情接口；浏览器整站 Cookie（常 >4KB）会让服务端
+        # 随机重置连接（一半请求 ConnectionError），所以这两个域名不带 Cookie。
+        if "push2" in url:
+            request_headers.pop("Cookie", None)
+
         kwargs.setdefault("cookies", self.eastmoney_cookies)
         kwargs.setdefault("timeout", self.timeout)
         return self.eastmoney_session.get(
@@ -167,14 +172,19 @@ class EastMoneyBaseSpider(BaseCrawler):
         """
         code = stock_code.strip().upper()
 
+        # 北交所前缀写法：BJ920186 -> 0.920186
+        if code.startswith("BJ") and code[2:].isdigit():
+            return f"0.{code[2:]}"
+
         if "." in code:
             left, right = code.split(".", maxsplit=1)
 
             if left in {"0", "1", "116"} and right.isdigit():
                 return f"{left}.{right}"
 
-            if right in {"SZ", "SH"}:
-                market = "0" if right == "SZ" else "1"
+            # 北交所与深市共用 market=0
+            if right in {"SZ", "BJ", "SH"}:
+                market = "1" if right == "SH" else "0"
                 return f"{market}.{left}"
 
             if right == "HK":

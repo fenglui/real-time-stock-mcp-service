@@ -77,15 +77,18 @@ class KlineSpider(MultiSourceBaseSpider):
     @staticmethod
     def _format_xueqiu_symbol(stock_code: str) -> str:
         code = stock_code.strip().upper()
+        if code.startswith("BJ") and code[2:].isdigit():
+            return code
         if "." in code:
             left, right = code.split(".", maxsplit=1)
-            if right == "SH":
-                return f"SH{left}"
-            if right == "SZ":
-                return f"SZ{left}"
+            if right in {"SH", "SZ", "BJ"}:
+                return f"{right}{left}"
         if code.isdigit():
             if code.startswith("6"):
                 return f"SH{code}"
+            # 北交所统一为 92 段；43/83/87 是迁移前的旧代码段，仅作兼容
+            if code.startswith(("92", "43", "83", "87")):
+                return f"BJ{code}"
             return f"SZ{code}"
         raise ValueError(f"无法解析股票代码: {stock_code}")
 
@@ -308,6 +311,12 @@ class KlineSpider(MultiSourceBaseSpider):
 
         return pkyd_data
 
+    @staticmethod
+    def _plain_code(stock_code: str) -> str:
+        """datacenter 报表的 SECURITY_CODE 只要 6 位数字，带后缀会查不到数据。"""
+        code = stock_code.strip().upper().split(".")[0]
+        return code[2:] if code.startswith("BJ") else code
+
     def _get_macd_data(self, stock_code: str, page_size: int) -> List[Dict[Any, Any]]:
         """
         获取MACD技术指标数据
@@ -321,7 +330,7 @@ class KlineSpider(MultiSourceBaseSpider):
 
         params = {
             "callback": callback,
-            "filter": f'(SECURITY_CODE="{stock_code}")',
+            "filter": f'(SECURITY_CODE="{self._plain_code(stock_code)}")',
             "columns": "ALL",
             "source": "WEB",
             "client": "WEB",
@@ -334,14 +343,10 @@ class KlineSpider(MultiSourceBaseSpider):
 
         response = self._get_jsonp(self.TECHNICAL_INDICATORS_URL, params)
 
-        if not response or not response.get("result"):
-            raise RuntimeError(f"获取MACD技术指标数据失败: {response}")
+        if response is None:
+            raise RuntimeError("获取MACD技术指标数据失败：响应无法解析")
 
-        data = response["result"].get("data")
-        if data is None:
-            raise RuntimeError(f"响应无 data 字段: {response}")
-
-        return data
+        return (response.get("result") or {}).get("data") or []
 
     def _get_trend_volume_data(self, stock_code: str, page_size: int) -> List[Dict[Any, Any]]:
         """
@@ -356,7 +361,7 @@ class KlineSpider(MultiSourceBaseSpider):
 
         params = {
             "callback": callback,
-            "filter": f'(SECURITY_CODE="{stock_code}")',
+            "filter": f'(SECURITY_CODE="{self._plain_code(stock_code)}")',
             "columns": "ALL",
             "source": "WEB",
             "client": "WEB",
@@ -369,14 +374,11 @@ class KlineSpider(MultiSourceBaseSpider):
 
         response = self._get_jsonp(self.TECHNICAL_INDICATORS_URL, params)
 
-        if not response or not response.get("result"):
-            raise RuntimeError(f"获取趋势量能技术指标数据失败: {response}")
+        if response is None:
+            raise RuntimeError("获取趋势量能技术指标数据失败：响应无法解析")
 
-        data = response["result"].get("data")
-        if data is None:
-            raise RuntimeError(f"响应无 data 字段: {response}")
-
-        return data
+        # 北交所等标的这张报表没有数据，退化为只用 MACD 数据
+        return (response.get("result") or {}).get("data") or []
 
     def _merge_technical_data(self, macd_data: List[Dict], trend_data: List[Dict]) -> List[Dict[Any, Any]]:
         """

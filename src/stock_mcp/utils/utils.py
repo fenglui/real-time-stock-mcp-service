@@ -266,7 +266,8 @@ def _get_exchange_code(stock_code: str) -> str:
         return "SZ"
 
     # ---- 3. 再判断北交所 ----
-    if code.startswith(("4", "8")):
+    # 920 为北交所统一代码段；4/8 开头是迁移前的旧代码，保留兼容（900xxx 是沪 B）
+    if code.startswith(("92", "4", "8")):
         return "BJ"
 
     # ---- 4. 兜底 ----
