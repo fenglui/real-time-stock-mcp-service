@@ -24,16 +24,22 @@ from stock_mcp.mcp_tools.smart_review import register_smart_review_tools
 
 
 def load_dotenv() -> None:
-    """读取源码目录 .env（scripts/refresh_cookies.py 会更新它）；真实环境变量优先。"""
-    env_file = Path(__file__).resolve().parents[2] / ".env"
-    if not env_file.is_file():
-        return
-    for line in env_file.read_text(encoding="utf-8").splitlines():
-        line = line.strip()
-        if not line or line.startswith("#") or "=" not in line:
+    """读取 .env；真实环境变量优先。查找顺序：STOCK_MCP_ENV_FILE → 源码目录 → 当前目录。"""
+    candidates = [
+        os.getenv("STOCK_MCP_ENV_FILE"),
+        Path(__file__).resolve().parents[2] / ".env",
+        Path.cwd() / ".env",
+    ]
+    for candidate in candidates:
+        env_file = Path(candidate) if candidate else None
+        if not env_file or not env_file.is_file():
             continue
-        key, value = line.split("=", 1)
-        os.environ.setdefault(key.strip(), value.strip().strip("\"'"))
+        for line in env_file.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            key, value = line.split("=", 1)
+            os.environ.setdefault(key.strip(), value.strip().strip("\"'"))
 
 
 def build_app(active_data_source: FinancialDataInterface) -> FastMCP:

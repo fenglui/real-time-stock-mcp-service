@@ -43,14 +43,15 @@ https://modelscope.cn/mcp/servers/DannyWong/real-time-stock-mcp
       "args": [
         "real-time-stock-mcp-service"
       ],
-      "env": {
-        "EASTMONEY_COOKIE": "从浏览器复制的东方财富 Cookie",
-        "XUEQIU_COOKIE": "从浏览器复制的雪球 Cookie"
-      }
+      "env": {}
     }
   }
 }
 ```
+
+> Cookie 不用写在这里。服务启动时会读取**源码目录的 `.env`**（见下文「Cookie 环境变量」），真实环境变量优先于 `.env`。`env` 里留空即可，填了反而会在 `.env` 更新后仍旧使用旧值。
+>
+> 用 uvx 安装（包不在本机仓库目录）时，`.env` 路径不在预期位置，请加一条 `"STOCK_MCP_ENV_FILE": "D:\\path\\to\\.env"` 指过来。
 
 ### 3. 本地stdio模式(源代码运行)
 
@@ -61,26 +62,24 @@ https://modelscope.cn/mcp/servers/DannyWong/real-time-stock-mcp
       "command": "path/to/python.exe",
       "args": ["-m", "stock_mcp"],
       "cwd": "path/to/real-time-stock-mcp-service",
-      "env": {
-        "EASTMONEY_COOKIE": "从浏览器复制的东方财富 Cookie",
-        "XUEQIU_COOKIE": "从浏览器复制的雪球 Cookie"
-      }
+      "env": {}
     }
   }
 }
 ```
 
-> **注意：** 将路径替换为你的实际项目路径。
+> **注意：** 将路径替换为你的实际项目路径。Cookie 同样不需要写在 `env`，交给 `.env` 管理。
 
 ### Cookie 环境变量
 
-部分接口（如东方财富 datacenter、雪球实时行情/K 线）需要浏览器 Cookie 才能正常访问。Cookie 可以放在**源码目录的 `.env`**（推荐，支持自动刷新），也可以用 MCP 配置的 `env` 字段传入（真实环境变量优先于 `.env`）：
+Cookie 只需放在**源码目录的 `.env`**（真实环境变量优先，`.env` 其次）。服务启动时自动读取，所以 `.env` 更新后不必改任何 MCP 配置。
 
 | 环境变量 | 说明 |
 |----------|------|
-| `EASTMONEY_COOKIE` | 东方财富 Cookie，用于 datacenter、push2 等接口 |
-| `XUEQIU_COOKIE` | 雪球 Cookie，用于实时行情、K 线等接口 |
+| `XUEQIU_COOKIE` | 雪球 Cookie，**必需**。未登录时接口直接返回 400 |
+| `EASTMONEY_COOKIE` | 东方财富 Cookie，可选。datacenter / push2 无 Cookie 也能取数；带整站 Cookie（4KB+）反而会被服务端随机重置连接，代码里 push2 已主动不携带 |
 | `LOG_LEVEL` | 可选，日志级别，默认 `INFO` |
+| `STOCK_MCP_ENV_FILE` | 可选，显式指定 `.env` 路径（uvx 安装模式用；源码运行时无需设置） |
 
 #### 自动刷新 Cookie（Windows + GeminiBrowser）
 
@@ -93,12 +92,13 @@ https://modelscope.cn/mcp/servers/DannyWong/real-time-stock-mcp
 脚本会打开一个新标签分别访问两个站点、读取 Cookie、用它们真实请求一次接口校验，校验通过才覆盖 `.env`；浏览器没开或校验失败时保持原 Cookie 不动。
 
 > MCP 服务只在启动时读取环境变量，Cookie 刷新后重启 MCP 服务即可生效。
+> 计划任务默认「只在用户登录时运行」，注销状态下不会触发。
 
 **手动获取（其它浏览器）：**
 
 1. 浏览器登录 [eastmoney.com](https://www.eastmoney.com) 或 [xueqiu.com](https://xueqiu.com)
 2. 打开开发者工具（F12）→ Network → 任意请求 → Request Headers
-3. 复制 `Cookie` 字段的完整内容，填入 `.env` 或 MCP 配置对应环境变量
+3. 复制 `Cookie` 字段的完整内容，写入 `.env`：`XUEQIU_COOKIE=xxx`（每行一个键）
 
 > **安全提示：** `.env` 已加入 `.gitignore`，请勿把 Cookie 提交到 Git。
 
