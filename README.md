@@ -73,7 +73,7 @@ Cookie 只需放在**源码目录的 `.env`**（真实环境变量优先，`.env
 | 环境变量 | 说明 |
 |----------|------|
 | `XUEQIU_COOKIE` | 雪球 Cookie，**必需**。未登录时接口直接返回 400 |
-| `EASTMONEY_COOKIE` | 东方财富 Cookie，可选。datacenter / push2 无 Cookie 也能取数；带整站 Cookie（4KB+）反而会被服务端随机重置连接，代码里 push2 已主动不携带 |
+| `EASTMONEY_COOKIE` | 东方财富 Cookie，**建议保留**。风控收紧时无 Cookie 会被直接重置连接（实测带 Cookie 才返回数据）；整站 Cookie 过大也可能被重置，代码会自动改用无 Cookie 重试一次 |
 | `LOG_LEVEL` | 可选，日志级别，默认 `INFO` |
 | `STOCK_MCP_ENV_FILE` | 可选，显式指定 `.env` 路径（uvx 安装模式用；源码运行时无需设置） |
 

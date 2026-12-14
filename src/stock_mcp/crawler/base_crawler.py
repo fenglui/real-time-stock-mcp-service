@@ -108,24 +108,34 @@ class EastMoneyBaseSpider(BaseCrawler):
             headers: Optional[Dict[str, str]] = None,
             **kwargs: Any,
     ) -> requests.Response:
-        """使用东方财富专属 Session 发起 GET。"""
+        """使用东方财富专属 Session 发起 GET。
+
+        东财对 Cookie 的态度不稳定：可能带 Cookie 被重置连接（整站 Cookie 常 >4KB），
+        也可能不带 Cookie 就被重置（风控收紧时）。因此带 Cookie 失败时无 Cookie 重试一次。
+        """
         request_headers = self.eastmoney_headers.copy()
         if headers:
             request_headers.update(headers)
 
-        # push2/push2his 是公开行情接口；浏览器整站 Cookie（常 >4KB）会让服务端
-        # 随机重置连接（一半请求 ConnectionError），所以这两个域名不带 Cookie。
-        if "push2" in url:
-            request_headers.pop("Cookie", None)
-
         kwargs.setdefault("cookies", self.eastmoney_cookies)
         kwargs.setdefault("timeout", self.timeout)
-        return self.eastmoney_session.get(
-            url,
-            params=params,
-            headers=request_headers,
-            **kwargs,
-        )
+        try:
+            return self.eastmoney_session.get(
+                url,
+                params=params,
+                headers=request_headers,
+                **kwargs,
+            )
+        except requests.exceptions.ConnectionError:
+            if "Cookie" not in request_headers:
+                raise
+            request_headers.pop("Cookie", None)
+            return self.eastmoney_session.get(
+                url,
+                params=params,
+                headers=request_headers,
+                **kwargs,
+            )
 
     # 兼容旧子类。
     def _get(
